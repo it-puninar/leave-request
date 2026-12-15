@@ -9,6 +9,15 @@ module.exports = async (req, res) => {
     const b = body(req);
     if (b.action === 'login') return res.status(200).json({ ok: true });
 
+    if (b.action === 'deleteRequest') {
+      if (typeof b.ref !== 'string' || !b.ref) return res.status(400).json({ error: 'Referensi tidak valid.' });
+      const raw = await redis('LRANGE', KEYS.requests, 0, -1);
+      const hit = (raw || []).find((s) => { try { return JSON.parse(s).ref === b.ref; } catch { return false; } });
+      if (!hit) return res.status(404).json({ error: 'Pengajuan tidak ditemukan.' });
+      await redis('LREM', KEYS.requests, 1, hit);
+      return res.status(200).json({ ok: true });
+    }
+
     const type = b.type;
     if (!['holiday', 'collective'].includes(type)) return res.status(400).json({ error: 'Tipe tidak valid.' });
     const key = type === 'holiday' ? KEYS.holidays : KEYS.collective;
